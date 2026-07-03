@@ -1,0 +1,59 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           String   @id @default(uuid())
+  email        String   @unique
+  passwordHash String
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  devices      Device[]
+  appLimits    AppLimit[]
+  usageSessions UsageSession[]
+}
+
+model Device {
+  id        String   @id @default(uuid())
+  deviceId  String
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@unique([userId, deviceId])
+}
+
+model AppLimit {
+  id                 String   @id @default(uuid())
+  userId             String
+  user               User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  platformAppToken   String
+  appName            String?
+  dailyLimitSeconds  Int
+  enabled            Boolean  @default(true)
+  updatedAt          DateTime
+  createdAt          DateTime @default(now())
+
+  usageSessions UsageSession[]
+
+  @@unique([userId, platformAppToken])
+}
+
+model UsageSession {
+  eventId           String   @id
+  userId            String
+  user              User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  appId             String
+  appLimit          AppLimit @relation(fields: [appId], references: [id], onDelete: Cascade)
+  platformAppToken  String?
+  startedAt         DateTime
+  endedAt           DateTime
+  durationSeconds   Int
+  createdAt         DateTime @default(now())
+}

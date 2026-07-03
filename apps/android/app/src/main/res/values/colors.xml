@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="ic_launcher_background">#1A1B2E</color>
+    <color name="timer_primary">#6C63FF</color>
+    <color name="timer_track">#33FFFFFF</color>
+</resources>

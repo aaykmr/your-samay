@@ -1,0 +1,391 @@
+openapi: 3.1.0
+info:
+  title: Your Samay API
+  version: 1.0.0
+  description: Optional cloud sync and analytics for Your Samay
+
+servers:
+  - url: http://localhost:3001
+    description: Local development
+
+paths:
+  /health:
+    get:
+      summary: Health check
+      operationId: healthCheck
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    example: ok
+
+  /auth/register:
+    post:
+      summary: Register a new account
+      operationId: register
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RegisterRequest"
+      responses:
+        "201":
+          description: Account created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthResponse"
+        "409":
+          description: Email already registered
+
+  /auth/login:
+    post:
+      summary: Login
+      operationId: login
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LoginRequest"
+      responses:
+        "200":
+          description: Authenticated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthResponse"
+        "401":
+          description: Invalid credentials
+
+  /auth/refresh:
+    post:
+      summary: Refresh access token
+      operationId: refreshToken
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [refreshToken]
+              properties:
+                refreshToken:
+                  type: string
+      responses:
+        "200":
+          description: New tokens
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthResponse"
+
+  /me:
+    get:
+      summary: Current user profile
+      operationId: getMe
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Profile
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/User"
+
+  /sync/limits:
+    post:
+      summary: Upsert app limits from device
+      operationId: syncLimits
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SyncLimitsRequest"
+      responses:
+        "200":
+          description: Sync result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SyncLimitsResponse"
+
+  /sync/usage:
+    post:
+      summary: Batch upload usage sessions
+      operationId: syncUsage
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SyncUsageRequest"
+      responses:
+        "200":
+          description: Sync result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SyncUsageResponse"
+
+  /analytics/daily:
+    get:
+      summary: Daily usage analytics
+      operationId: getDailyAnalytics
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: from
+          in: query
+          required: true
+          schema:
+            type: string
+            format: date
+        - name: to
+          in: query
+          required: true
+          schema:
+            type: string
+            format: date
+      responses:
+        "200":
+          description: Daily rollups
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DailyAnalyticsResponse"
+
+  /analytics/weekly:
+    get:
+      summary: Weekly usage analytics
+      operationId: getWeeklyAnalytics
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: from
+          in: query
+          required: true
+          schema:
+            type: string
+            format: date
+        - name: to
+          in: query
+          required: true
+          schema:
+            type: string
+            format: date
+      responses:
+        "200":
+          description: Weekly rollups
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WeeklyAnalyticsResponse"
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  schemas:
+    RegisterRequest:
+      type: object
+      required: [email, password]
+      properties:
+        email:
+          type: string
+          format: email
+        password:
+          type: string
+          minLength: 8
+
+    LoginRequest:
+      type: object
+      required: [email, password]
+      properties:
+        email:
+          type: string
+          format: email
+        password:
+          type: string
+
+    AuthResponse:
+      type: object
+      required: [accessToken, refreshToken, user]
+      properties:
+        accessToken:
+          type: string
+        refreshToken:
+          type: string
+        user:
+          $ref: "#/components/schemas/User"
+
+    User:
+      type: object
+      required: [id, email]
+      properties:
+        id:
+          type: string
+          format: uuid
+        email:
+          type: string
+          format: email
+
+    AppLimit:
+      type: object
+      required: [id, platformAppToken, dailyLimitSeconds, enabled, updatedAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        platformAppToken:
+          type: string
+          description: Android package name or opaque iOS token
+        appName:
+          type: string
+        dailyLimitSeconds:
+          type: integer
+          minimum: 0
+        enabled:
+          type: boolean
+        updatedAt:
+          type: string
+          format: date-time
+
+    UsageSession:
+      type: object
+      required: [eventId, appId, startedAt, endedAt, durationSeconds]
+      properties:
+        eventId:
+          type: string
+          format: uuid
+        appId:
+          type: string
+          format: uuid
+        platformAppToken:
+          type: string
+        startedAt:
+          type: string
+          format: date-time
+        endedAt:
+          type: string
+          format: date-time
+        durationSeconds:
+          type: integer
+          minimum: 0
+
+    SyncLimitsRequest:
+      type: object
+      required: [deviceId, limits]
+      properties:
+        deviceId:
+          type: string
+        lastSyncAt:
+          type: string
+          format: date-time
+        limits:
+          type: array
+          items:
+            $ref: "#/components/schemas/AppLimit"
+
+    SyncLimitsResponse:
+      type: object
+      required: [synced, conflicts]
+      properties:
+        synced:
+          type: integer
+        conflicts:
+          type: array
+          items:
+            $ref: "#/components/schemas/AppLimit"
+
+    SyncUsageRequest:
+      type: object
+      required: [deviceId, sessions]
+      properties:
+        deviceId:
+          type: string
+        sessions:
+          type: array
+          items:
+            $ref: "#/components/schemas/UsageSession"
+
+    SyncUsageResponse:
+      type: object
+      required: [accepted, duplicates]
+      properties:
+        accepted:
+          type: integer
+        duplicates:
+          type: integer
+
+    DailyRollup:
+      type: object
+      required: [date, appId, platformAppToken, appName, totalSeconds]
+      properties:
+        date:
+          type: string
+          format: date
+        appId:
+          type: string
+          format: uuid
+        platformAppToken:
+          type: string
+        appName:
+          type: string
+        totalSeconds:
+          type: integer
+
+    DailyAnalyticsResponse:
+      type: object
+      required: [rollups, totalSeconds]
+      properties:
+        rollups:
+          type: array
+          items:
+            $ref: "#/components/schemas/DailyRollup"
+        totalSeconds:
+          type: integer
+
+    WeeklyRollup:
+      type: object
+      required: [weekStart, appId, platformAppToken, appName, totalSeconds]
+      properties:
+        weekStart:
+          type: string
+          format: date
+        appId:
+          type: string
+          format: uuid
+        platformAppToken:
+          type: string
+        appName:
+          type: string
+        totalSeconds:
+          type: integer
+
+    WeeklyAnalyticsResponse:
+      type: object
+      required: [rollups, totalSeconds]
+      properties:
+        rollups:
+          type: array
+          items:
+            $ref: "#/components/schemas/WeeklyRollup"
+        totalSeconds:
+          type: integer

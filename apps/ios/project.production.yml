@@ -1,0 +1,11 @@
+# Production XcodeGen config — merges extensions into the main app.
+# Usage: xcodegen generate --spec project.production.yml
+include:
+  - path: project.yml
+    relativePaths: false
+
+targets:
+  YourSamay:
+    dependencies:
+      - target: LiveActivity
+      - target: DeviceActivityMonitor
